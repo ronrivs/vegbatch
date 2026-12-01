@@ -21,7 +21,7 @@
     "review": "node review/server.mjs",
     "build": "node build-site.mjs",
     "serve": "node serve-site.mjs",
-    "upload": "node -e \"const{execSync}=require('child_process');execSync('npx wrangler pages deploy . --project-name vegbatch --branch main --commit-dirty=true',{cwd:'../site',stdio:'inherit'})\"",
+    "upload": "node -e \"const{execSync}=require('child_process');execSync('npx wrangler pages deploy ../site --project-name vegbatch --branch main --commit-dirty=true',{stdio:'inherit'})\"",
     "deploy": "npm run build && npm run test && npm run upload && npm run verify",
     "deploy:force": "npm run build && npm run upload && npm run verify",
     "test": "node test-units.mjs && node test-import.mjs && node test-site.mjs",
