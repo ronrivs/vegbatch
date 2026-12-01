@@ -47,3 +47,8 @@
   Cache-Control: public, max-age=604800
 /site.webmanifest
   Cache-Control: public, max-age=604800
+
+# The pages.dev address is a full copy of the site. Without this it can be indexed beside vegbatch.com
+# (2026-11-30: it answered 200 with no robots header). The real domain is not matched by this rule.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
