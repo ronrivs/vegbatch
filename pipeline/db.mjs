@@ -1,8 +1,14 @@
 /**
  * Apply SQL to the VegBatch Supabase project.
  *
- * Uses the Management API's query endpoint with the account token from the
- * hub's .env, so no database password or direct connection is needed.
+ * Uses the Management API's query endpoint with an account token, so no
+ * database password or direct connection is needed.
+ *
+ * The token: SUPABASE_ACCESS_TOKEN in this project's own .env. Since
+ * 2026-12-07 the project sits in its own Supabase organization, so the token
+ * must belong to an account that is a member of that organization. A token
+ * in the sibling hub folder's .env is used only when this project has none
+ * (how it worked while both shared one organization).
  *
  *   node db.mjs apply sql/001_schema.sql
  *   node db.mjs check            -- what exists, and is RLS on
@@ -19,10 +25,12 @@ const readEnv = (p) => Object.fromEntries(
 );
 
 const env = readEnv(path.join(here, "..", ".env"));
-const hub = readEnv(path.resolve(here, "..", "..", "hub", ".env"));
-const TOKEN = hub.SUPABASE_ACCESS_TOKEN;
+const hubEnv = path.resolve(here, "..", "..", "hub", ".env");
+const hub = fs.existsSync(hubEnv) ? readEnv(hubEnv) : {};
+const OWN_TOKEN = Boolean(env.SUPABASE_ACCESS_TOKEN);
+const TOKEN = env.SUPABASE_ACCESS_TOKEN || hub.SUPABASE_ACCESS_TOKEN;
 const REF = env.SUPABASE_REF;
-if (!TOKEN || !REF) throw new Error("need SUPABASE_ACCESS_TOKEN (hub/.env) and SUPABASE_REF (.env)");
+if (!TOKEN || !REF) throw new Error("need SUPABASE_ACCESS_TOKEN and SUPABASE_REF in this project's .env");
 
 async function run(query) {
   const res = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
@@ -31,6 +39,14 @@ async function run(query) {
     body: JSON.stringify({ query }),
   });
   const body = await res.json().catch(() => null);
+  // The token's account is not in the organization that holds the project. Say what to do, not just "403".
+  if (res.status === 401 || res.status === 403 || /necessary privileges/i.test(JSON.stringify(body) || "")) {
+    throw new Error(
+      `The Supabase token ${OWN_TOKEN ? "in this project's .env" : "borrowed from the hub folder"} may not manage project ${REF}.\n` +
+      `The project is in its own Supabase organization. Sign in to Supabase as an account in that organization, make an access token\n` +
+      `(Account > Access Tokens) and put it in this project's .env as SUPABASE_ACCESS_TOKEN=...\n` +
+      `The site itself is not affected: it uses the project's own address and keys, which did not change.`);
+  }
   if (!res.ok) throw new Error(`${res.status} ${JSON.stringify(body).slice(0, 400)}`);
   return body;
 }
